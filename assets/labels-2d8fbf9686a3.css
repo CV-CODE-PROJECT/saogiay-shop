@@ -1,0 +1,25 @@
+.thermal {margin-top:14px; font-size:14px}
+.thermal fieldset {padding:0; margin:0; border:0; min-width:0}
+.thermal label {display:grid; gap:5px; font-weight:600; min-width:0}
+.thermal input,.thermal select {width:100%; min-width:0; padding:9px; font:inherit; font-size:16px; border:1px solid #bbc9db; border-radius:8px; background:white}
+.thermal-grid {display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:12px 0}
+.thermal summary {cursor:pointer; color:var(--brand); font-weight:600}
+.thermal p {margin:10px 0 4px; font-weight:600; line-height:1.5}
+.thermal small {display:block; color:#475569; line-height:1.5; font-size:13px}
+.compact-label {padding:10px}
+.compact-label svg, #thermal-pages {display:none}
+.thermal-preview {background:#e4eaf2; border-radius:10px; margin-top:12px; padding:8px}
+.thermal-row {position:relative; width:100%; overflow:hidden}
+.thermal-row > div {position:absolute; height:100%; display:grid; place-items:center; grid-template-columns:100%; grid-template-rows:100%; background:white}
+.thermal-preview .thermal-row > div {border-radius:6px; outline:1px solid #cad4df}
+.thermal-row svg {display:block; height:auto; max-height:100%}
+@media print {
+  .thermal, body:has(#thermal-pages:not(:empty)) > :not(#thermal-pages),
+  body:has(#thermal-pages:not(:empty)) dialog.printable[open] {display:none!important}
+  body:has(#thermal-pages:not(:empty)), html:has(#thermal-pages:not(:empty)) {
+    margin:0; padding:0; min-height:0; height:auto; overflow:visible; background:white;
+  }
+  #thermal-pages {display:block}
+  #thermal-pages .thermal-row {height:100vh; aspect-ratio:auto!important; break-inside:avoid}
+  #thermal-pages .thermal-row + .thermal-row {break-before:page}
+}
