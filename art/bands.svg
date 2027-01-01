@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="pink" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffaecb"/><stop offset=".63" stop-color="#f06198"/><stop offset="1" stop-color="#bd3772"/></linearGradient>
+    <linearGradient id="lilac" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#d9c9ff"/><stop offset=".63" stop-color="#9a80ee"/><stop offset="1" stop-color="#6250bc"/></linearGradient>
+    <linearGradient id="sun" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffe79c"/><stop offset=".63" stop-color="#ffba42"/><stop offset="1" stop-color="#df7826"/></linearGradient>
+    <linearGradient id="sea" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#acede2"/><stop offset=".63" stop-color="#46caba"/><stop offset="1" stop-color="#249a9b"/></linearGradient>
+  </defs>
+  <g transform="translate(50 32) rotate(15)">
+    <ellipse cx="0" cy="2" rx="25" ry="18" stroke="#753451" opacity=".33" stroke-width="9"/>
+    <ellipse rx="25" ry="18" stroke="url(#sun)" stroke-width="10"/>
+    <ellipse rx="25" ry="18" stroke="url(#sun)" stroke-width="12" stroke-dasharray="1 6"/>
+    <path stroke="#fff" opacity=".56" stroke-width="2.4" d="M-26-4Q-18-25 8-20"/>
+  </g>
+  <g transform="translate(32 53) rotate(-48)">
+    <ellipse cx="0" cy="2" rx="25" ry="18" stroke="#753451" opacity=".33" stroke-width="9"/>
+    <ellipse rx="25" ry="18" stroke="url(#pink)" stroke-width="10"/>
+    <ellipse rx="25" ry="18" stroke="url(#pink)" stroke-width="12" stroke-dasharray="1 6"/>
+    <path stroke="#fff" opacity=".56" stroke-width="2.4" d="M-26-4Q-18-25 8-20"/>
+  </g>
+  <g transform="translate(64 60) rotate(44)">
+    <ellipse cx="0" cy="2" rx="25" ry="18" stroke="#753451" opacity=".33" stroke-width="9"/>
+    <ellipse rx="25" ry="18" stroke="url(#sea)" stroke-width="10"/>
+    <ellipse rx="25" ry="18" stroke="url(#sea)" stroke-width="12" stroke-dasharray="1 6"/>
+    <path stroke="#fff" opacity=".56" stroke-width="2.4" d="M-26-4Q-18-25 8-20"/>
+  </g>
+  <g transform="translate(43 65) rotate(24)">
+    <ellipse cx="0" cy="2" rx="25" ry="18" stroke="#753451" opacity=".33" stroke-width="9"/>
+    <ellipse rx="25" ry="18" stroke="url(#lilac)" stroke-width="10"/>
+    <ellipse rx="25" ry="18" stroke="url(#lilac)" stroke-width="12" stroke-dasharray="1 6"/>
+    <path stroke="#fff" opacity=".56" stroke-width="2.4" d="M-26-4Q-18-25 8-20"/>
+  </g>
+</svg>

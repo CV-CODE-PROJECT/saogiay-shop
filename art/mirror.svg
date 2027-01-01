@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="pink" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffaecb"/><stop offset=".63" stop-color="#f06198"/><stop offset="1" stop-color="#bd3772"/></linearGradient>
+    <linearGradient id="pink2" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#fff1f3"/><stop offset=".63" stop-color="#ffcade"/><stop offset="1" stop-color="#f999bc"/></linearGradient>
+    <linearGradient id="sky" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#b8deff"/><stop offset=".63" stop-color="#6fb7f3"/><stop offset="1" stop-color="#4383ce"/></linearGradient>
+  </defs>
+  <g transform="rotate(18 50 50)">
+    <path stroke="#d65286" stroke-width="14" d="M50 65V89"/>
+    <path stroke="url(#pink)" stroke-width="13" d="M50 62V87"/>
+    <path stroke="#ffd6e8" stroke-width="2" d="M47 69V86"/>
+    <ellipse cx="38" cy="22" rx="8.5" ry="19" transform="rotate(-12 38 22)" fill="url(#pink)"/>
+    <ellipse cx="61" cy="22" rx="8.5" ry="19" transform="rotate(13 61 22)" fill="url(#pink)"/>
+    <g fill="url(#pink2)"><ellipse cx="37" cy="20" rx="4" ry="12" transform="rotate(-12 37 20)"/><ellipse cx="62" cy="20" rx="4" ry="12" transform="rotate(13 62 20)"/></g>
+    <circle cx="51" cy="46" r="28" fill="#dc548d"/>
+    <circle cx="50" cy="44" r="28" fill="url(#pink2)" stroke="url(#pink)" stroke-width="2"/>
+    <circle cx="50" cy="44" r="22" fill="url(#sky)" stroke="#cb679e" stroke-width="2"/>
+    <path d="M31 37Q39 20 58 25L33 53Q29 48 31 37M36 58 64 29 67 33 40 62Z" fill="#fff" opacity=".76"/>
+    <path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(68 60) scale(0.75)"/>
+  </g>
+</svg>

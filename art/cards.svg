@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sun" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffe79c"/><stop offset=".63" stop-color="#ffba42"/><stop offset="1" stop-color="#df7826"/></linearGradient>
+    <linearGradient id="red" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffb392"/><stop offset=".63" stop-color="#fa6f5e"/><stop offset="1" stop-color="#ce423e"/></linearGradient>
+    <linearGradient id="blue" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#8abaff"/><stop offset=".63" stop-color="#417df0"/><stop offset="1" stop-color="#244fb4"/></linearGradient>
+    <linearGradient id="page" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#fff"/><stop offset=".63" stop-color="#f6f8ff"/><stop offset="1" stop-color="#ccd6ed"/></linearGradient>
+  </defs>
+  <g transform="translate(36 47) rotate(-23)">
+    <rect x="-22" y="-31" width="46" height="66" rx="6" fill="#5b6292"/>
+    <rect x="-22" y="-34" width="46" height="66" rx="6" fill="url(#page)" stroke="#b8bcdc"/>
+    <rect x="-19" y="-31" width="40" height="60" rx="4" fill="url(#red)"/>
+    <rect x="-16" y="-28" width="34" height="54" rx="2" stroke="white" opacity=".5"/>
+    <path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(-11 -22) scale(0.25)"/><path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(12 21) scale(0.25)"/>
+    <circle r="14" fill="#fff9be" opacity=".2"/>
+    <path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(0 -1) scale(1)"/>
+  </g>
+  <g transform="translate(50 45) rotate(1)">
+    <rect x="-22" y="-31" width="46" height="66" rx="6" fill="#5b6292"/>
+    <rect x="-22" y="-34" width="46" height="66" rx="6" fill="url(#page)" stroke="#b8bcdc"/>
+    <rect x="-19" y="-31" width="40" height="60" rx="4" fill="url(#sun)"/>
+    <rect x="-16" y="-28" width="34" height="54" rx="2" stroke="white" opacity=".5"/>
+    <path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(-11 -22) scale(0.25)"/><path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(12 21) scale(0.25)"/>
+    <circle r="14" fill="#fff9be" opacity=".2"/>
+    <path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(0 -1) scale(1)"/>
+  </g>
+  <g transform="translate(62 54) rotate(21)">
+    <rect x="-22" y="-31" width="46" height="66" rx="6" fill="#5b6292"/>
+    <rect x="-22" y="-34" width="46" height="66" rx="6" fill="url(#page)" stroke="#b8bcdc"/>
+    <rect x="-19" y="-31" width="40" height="60" rx="4" fill="url(#blue)"/>
+    <rect x="-16" y="-28" width="34" height="54" rx="2" stroke="white" opacity=".5"/>
+    <path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(-11 -22) scale(0.25)"/><path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(12 21) scale(0.25)"/>
+    <circle r="14" fill="#fff9be" opacity=".2"/>
+    <path fill="#fff7cb" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(0 -1) scale(1)"/>
+  </g>
+</svg>

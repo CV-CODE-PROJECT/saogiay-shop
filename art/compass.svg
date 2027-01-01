@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="blue" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#8abaff"/><stop offset=".63" stop-color="#417df0"/><stop offset="1" stop-color="#244fb4"/></linearGradient>
+    <linearGradient id="navy" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#536baf"/><stop offset=".63" stop-color="#354f91"/><stop offset="1" stop-color="#23356d"/></linearGradient>
+    <linearGradient id="silver" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#f8fdff"/><stop offset=".63" stop-color="#c9d5e4"/><stop offset="1" stop-color="#90a7be"/></linearGradient>
+  </defs>
+  <g transform="rotate(14 50 50)">
+   <path d="M45 26 22 89M57 26 78 89M29 59H72" stroke="#46526a" stroke-width="3"/>
+   <path d="M47 28 26 77M55 30 74 78" stroke="url(#silver)" stroke-width="11"/>
+   <path d="M73 76 58 39" stroke="url(#blue)" stroke-width="9"/>
+   <rect x="44" y="5" width="13" height="20" rx="4" fill="url(#blue)"/>
+   <circle cx="50" cy="29" r="15" fill="url(#blue)"/>
+   <circle cx="50" cy="29" r="8" fill="url(#silver)"/>
+   <path d="M46 30h8" stroke="#5b69a0" stroke-width="3"/>
+   <rect x="46" y="50" width="8" height="18" rx="2" fill="url(#navy)"/>
+  </g>
+</svg>

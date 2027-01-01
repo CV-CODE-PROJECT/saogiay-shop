@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sun" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffe79c"/><stop offset=".63" stop-color="#ffba42"/><stop offset="1" stop-color="#df7826"/></linearGradient>
+    <linearGradient id="navy" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#536baf"/><stop offset=".63" stop-color="#354f91"/><stop offset="1" stop-color="#23356d"/></linearGradient>
+    <linearGradient id="silver" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#f8fdff"/><stop offset=".63" stop-color="#c9d5e4"/><stop offset="1" stop-color="#90a7be"/></linearGradient>
+  </defs>
+  <g transform="rotate(39 50 50)">
+   <path d="M43 15 56 3V49H43Z" fill="url(#silver)" stroke="#8699b4"/>
+   <path d="M44 26 55 16M44 35 55 25" stroke="#8592ab"/>
+   <rect x="37" y="29" width="26" height="66" rx="5" fill="url(#navy)"/>
+   <rect x="36" y="29" width="24" height="60" rx="4" fill="url(#sun)"/>
+   <path d="M48 31V79" stroke="#203962" stroke-width="9"/>
+   <path d="M39 34v45" stroke="white" opacity=".57" stroke-width="2"/>
+   <rect x="42" y="47" width="13" height="19" rx="2" fill="url(#navy)"/>
+   <path d="M44 51h9M44 55h9M44 59h9" stroke="#89abc6" stroke-width="2"/>
+  </g>
+</svg>

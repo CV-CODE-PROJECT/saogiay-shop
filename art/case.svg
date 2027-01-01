@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="pink" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffaecb"/><stop offset=".63" stop-color="#f06198"/><stop offset="1" stop-color="#bd3772"/></linearGradient>
+    <linearGradient id="pink2" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#fff1f3"/><stop offset=".63" stop-color="#ffcade"/><stop offset="1" stop-color="#f999bc"/></linearGradient>
+  </defs>
+  <g transform="rotate(-17 50 50)">
+    <path fill="url(#pink)" d="M8 41Q8 30 20 30h61q10 0 10 10l2 30Q92 79 81 79H20Q8 79 8 69Z"/>
+    <path fill="url(#pink2)" d="M11 43h72v24q0 7-8 7H21q-10 0-10-10Z"/>
+    <path d="M11 41h72" stroke="#8b4b7f" stroke-width="4"/>
+    <path d="M13 41h69" stroke="#ffdb8f" stroke-dasharray="1 3" stroke-width="2"/>
+    <path d="m24 42-4 12" stroke="#ba527b" stroke-width="6"/>
+    <path d="m23 42-4 10" stroke="#ffe16b" stroke-width="4"/>
+    <path d="M16 36h58" stroke="#ffdfeb" stroke-width="3"/>
+    <path fill="#f7e5ff" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(58 57) scale(0.8333333333333334)"/><path fill="#f785aa" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(70 54) scale(0.4166666666666667)"/>
+  </g>
+</svg>

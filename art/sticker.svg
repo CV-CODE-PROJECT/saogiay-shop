@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="pink" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffaecb"/><stop offset=".63" stop-color="#f06198"/><stop offset="1" stop-color="#bd3772"/></linearGradient>
+    <linearGradient id="lilac" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#d9c9ff"/><stop offset=".63" stop-color="#9a80ee"/><stop offset="1" stop-color="#6250bc"/></linearGradient>
+    <linearGradient id="sun" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffe79c"/><stop offset=".63" stop-color="#ffba42"/><stop offset="1" stop-color="#df7826"/></linearGradient>
+    <linearGradient id="sea" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#acede2"/><stop offset=".63" stop-color="#46caba"/><stop offset="1" stop-color="#249a9b"/></linearGradient>
+    <linearGradient id="page" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#fff"/><stop offset=".63" stop-color="#f6f8ff"/><stop offset="1" stop-color="#ccd6ed"/></linearGradient>
+  </defs>
+  <g transform="rotate(-16 50 50)">
+   <path d="M15 11H79Q84 11 84 17V65L59 90H19Q14 90 14 84Z" fill="url(#page)" stroke="#afbbd4" stroke-width="2"/>
+   <path d="M60 89V68Q60 64 64 64H83" fill="url(#lilac)" stroke="#afbbd4" stroke-width="1"/>
+   <circle cx="34" cy="33" r="13" fill="url(#sun)"/>
+   <path d="M30 28v3M38 28v3M28 35Q34 43 40 35" stroke="#97522b" stroke-width="2.4"/>
+   <path fill="#b689f7" d="M0-12 4-4 13-3 6 3 8 12 0 8-8 12-6 3-13-3-4-4Z" transform="translate(64 36) scale(1.0833333333333333)"/>
+   <path fill="url(#pink)" d="M39 59C24 44 12 64 39 77 65 63 54 45 39 59"/>
+   <circle cx="60" cy="56" r="4" fill="url(#sea)"/>
+  </g>
+</svg>

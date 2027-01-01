@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sun" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffe79c"/><stop offset=".63" stop-color="#ffba42"/><stop offset="1" stop-color="#df7826"/></linearGradient>
+    <linearGradient id="red" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffb392"/><stop offset=".63" stop-color="#fa6f5e"/><stop offset="1" stop-color="#ce423e"/></linearGradient>
+    <linearGradient id="sea" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#acede2"/><stop offset=".63" stop-color="#46caba"/><stop offset="1" stop-color="#249a9b"/></linearGradient>
+  </defs>
+  <g transform="translate(30 61)">
+    <path d="M-19-9 0-17 19-9V15L0 24-19 15Z" fill="url(#sun)"/>
+    <path d="M0 0 19-9V15L0 24Z" fill="#233257" opacity=".24"/>
+    <path d="M-19-9 0-17 19-9 0 0Z" fill="#fff" opacity=".3"/>
+    <path d="M-12-12v-5q12-8 24 0v5q-12 8-24 0" fill="url(#sun)"/>
+    <ellipse cy="-17" rx="12" ry="5" fill="url(#sun)"/>
+    <ellipse cy="-17" rx="12" ry="5" fill="white" opacity=".23"/>
+    <path d="M-16-4v15" stroke="white" stroke-width="2" opacity=".44"/>
+  </g>
+  <g transform="translate(68 60)">
+    <path d="M-19-9 0-17 19-9V15L0 24-19 15Z" fill="url(#sea)"/>
+    <path d="M0 0 19-9V15L0 24Z" fill="#233257" opacity=".24"/>
+    <path d="M-19-9 0-17 19-9 0 0Z" fill="#fff" opacity=".3"/>
+    <path d="M-12-12v-5q12-8 24 0v5q-12 8-24 0" fill="url(#sea)"/>
+    <ellipse cy="-17" rx="12" ry="5" fill="url(#sea)"/>
+    <ellipse cy="-17" rx="12" ry="5" fill="white" opacity=".23"/>
+    <path d="M-16-4v15" stroke="white" stroke-width="2" opacity=".44"/>
+  </g>
+  <g transform="translate(49 31)">
+    <path d="M-19-9 0-17 19-9V15L0 24-19 15Z" fill="url(#red)"/>
+    <path d="M0 0 19-9V15L0 24Z" fill="#233257" opacity=".24"/>
+    <path d="M-19-9 0-17 19-9 0 0Z" fill="#fff" opacity=".3"/>
+    <path d="M-12-12v-5q12-8 24 0v5q-12 8-24 0" fill="url(#red)"/>
+    <ellipse cy="-17" rx="12" ry="5" fill="url(#red)"/>
+    <ellipse cy="-17" rx="12" ry="5" fill="white" opacity=".23"/>
+    <path d="M-16-4v15" stroke="white" stroke-width="2" opacity=".44"/>
+  </g>
+</svg>

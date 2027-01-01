@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sun" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffe79c"/><stop offset=".63" stop-color="#ffba42"/><stop offset="1" stop-color="#df7826"/></linearGradient>
+    <linearGradient id="red" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#ffb392"/><stop offset=".63" stop-color="#fa6f5e"/><stop offset="1" stop-color="#ce423e"/></linearGradient>
+    <linearGradient id="blue" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#8abaff"/><stop offset=".63" stop-color="#417df0"/><stop offset="1" stop-color="#244fb4"/></linearGradient>
+    <linearGradient id="navy" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#536baf"/><stop offset=".63" stop-color="#354f91"/><stop offset="1" stop-color="#23356d"/></linearGradient>
+    <linearGradient id="page" x1=".16" x2=".76" y1="0" y2="1"><stop stop-color="#fff"/><stop offset=".63" stop-color="#f6f8ff"/><stop offset="1" stop-color="#ccd6ed"/></linearGradient>
+  </defs>
+  <g transform="rotate(12 50 50)">
+   <rect x="20" y="11" width="63" height="82" rx="10" fill="url(#navy)"/>
+   <rect x="18" y="7" width="63" height="82" rx="10" fill="url(#blue)"/>
+   <rect x="24" y="15" width="51" height="21" rx="4" fill="url(#navy)"/>
+   <rect x="27" y="18" width="45" height="15" rx="2" fill="#caf5e0"/>
+   <path d="M59 22h7v7h-7Z" stroke="#348181" stroke-width="2"/>
+   <rect x="25" y="42" width="10" height="8" rx="2" fill="url(#navy)"/>
+   <rect x="38" y="42" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="51" y="42" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="64" y="42" width="10" height="8" rx="2" fill="url(#red)"/>
+   <rect x="25" y="53" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="38" y="53" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="51" y="53" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="64" y="53" width="10" height="8" rx="2" fill="url(#sun)"/>
+   <rect x="25" y="64" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="38" y="64" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="51" y="64" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="64" y="64" width="10" height="8" rx="2" fill="url(#sun)"/>
+   <rect x="25" y="75" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="38" y="75" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="51" y="75" width="10" height="8" rx="2" fill="url(#page)"/>
+   <rect x="64" y="75" width="10" height="8" rx="2" fill="url(#sun)"/>
+  </g>
+</svg>
