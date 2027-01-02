@@ -1,0 +1,350 @@
+// Standalone adapter for the shipped WASM app. Never read or write the shop database.
+const API = 'http://127.0.0.1:17809/v1/';
+const KEY = 'saogiay.mj809.usb.v1';
+const W = 288, H = 176; // 36 × 22 mm at 8 dots/mm
+const defaults = {offset: '0', x: '0', y: '0'};
+let busy = false;
+
+// Code 128 symbol widths, alternating bars/spaces, indexed by symbol value.
+// The final seven-width symbol includes the two-module stop bar.
+const widths = (`212222 222122 222221 121223 121322 131222 122213 122312 132212 221213
+221312 231212 112232 122132 122231 113222 123122 123221 223211 221132
+221231 213212 223112 312131 311222 321122 321221 312212 322112 322211
+212123 212321 232121 111323 131123 131321 112313 132113 132311 211313
+231113 231311 112133 112331 132131 113123 113321 133121 313121 211331
+231131 213113 213311 213131 311123 311321 331121 312113 312311 332111
+314111 221411 431111 111224 111422 121124 121421 141122 141221 112214
+112412 122114 122411 142112 142211 241211 221114 413111 241112 134111
+111242 121142 121241 114212 124112 124211 411212 421112 421211 212141
+214121 412121 111143 111341 131141 114113 114311 411113 411311 113141
+114131 311141 411131 211412 211214 211232 2331112`).split(/\s+/);
+
+function code128(code) {
+  if (!/^[ -~]{1,64}$/.test(code))
+    throw Error('Code 128 cần mã gồm 1–64 ký tự ASCII in được.');
+  // Cheapest suffix in subset B (text) or C (digit pairs).
+  const b = [], c = [];
+  b[code.length] = c[code.length] = [];
+  for (let i = code.length - 1; i >= 0; --i) {
+    const text = [code.charCodeAt(i) - 32, ...b[i + 1]];
+    const pair = /^\d\d/.test(code.slice(i)) ? [Number(code.slice(i, i + 2)), ...c[i + 2]] : null;
+    b[i] = pair && pair.length + 1 < text.length ? [99, ...pair] : text;
+    c[i] = pair && pair.length <= text.length + 1 ? pair : [100, ...text];
+  }
+  const values = c[0].length < b[0].length ? [105, ...c[0]] : [104, ...b[0]];
+  const sum = values.reduce((n, value, i) => n + value * (i || 1), 0);
+  const pattern = [...values, sum % 103, 106].map(v => widths[v]).join('');
+  const modules = Array.from(pattern).reduce((sum, v) => sum + Number(v), 0);
+  const unit = Math.floor((W - 8) / (modules + 20)); // >= 10 modules clear on both sides
+  if (!unit) throw Error(`Mã ${code} quá dài cho tem rộng 36 mm. Hãy dùng QR.`);
+  return {pattern, unit, start: Math.floor((W - unit * modules) / 2)};
+}
+
+function makeTile(row) {
+  const label = document.createElement('canvas');
+  label.width = W;
+  label.height = H;
+  const ctx = label.getContext('2d', {willReadFrequently: true});
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#000';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  function line(text, y, size, weight, crop = false) {
+    ctx.font = `${weight} ${size}px "Inter Variable", Arial, sans-serif`;
+    if (crop && ctx.measureText(text).width > W - 12) {
+      const chars = Array.from(text);
+      while (chars.length && ctx.measureText(chars.join('') + '…').width > W - 12) chars.pop();
+      text = chars.join('') + '…';
+    }
+    ctx.fillText(text, W / 2, y, W - 12);
+  }
+  if (row.title) line(row.title, 21, 17, 700, true);
+  if (row.price) line(row.price, 151, 24, 700);
+  if (row.digits) line(row.code, row.price ? 123 : 151, 17, 500);
+  const top = row.title ? 41 : 12;
+  const bottom = row.digits ? (row.price ? 109 : 136) : (row.price ? 127 : 164);
+  const {pattern, unit, start} = code128(row.code);
+  let x = start;
+  for (let i = 0; i < pattern.length; i++) {
+    const w = Number(pattern[i]) * unit;
+    if (i % 2 === 0) ctx.fillRect(x, top, w, bottom - top);
+    x += w;
+  }
+  // Preview and job are produced from exactly the same one-bit pixels.
+  const image = ctx.getImageData(0, 0, W, H);
+  const bytes = new Uint8Array(W * H / 8);
+  for (let p = 0; p < W * H; p++) {
+    const white = image.data[p * 4] >= 144;
+    if (white) bytes[p >> 3] |= 128 >> (p & 7);
+    image.data.fill(white ? 255 : 0, p * 4, p * 4 + 3);
+  }
+  ctx.putImageData(image, 0, 0);
+  return {label, bits: btoa(String.fromCharCode(...bytes)), count: row.count, unit};
+}
+
+function selection(workspace) {
+  const flags = [...workspace.querySelectorAll('.st-flags input')];
+  if (flags.length !== 3) throw Error('Không đọc được tùy chọn nội dung tem.');
+  const [name, price, digits] = flags.map(box => box.checked);
+  const prices = new Map();
+  if (price) {
+    for (const entry of workspace.querySelectorAll('.st-option[aria-pressed="true"] .st-name')) {
+      const text = entry.querySelector('small')?.textContent || '';
+      const split = text.lastIndexOf(' · ');
+      if (split < 0) continue;
+      const key = JSON.stringify([entry.querySelector('strong')?.textContent, text.slice(0, split)]);
+      prices.set(key, text.slice(split + 3));
+    }
+  }
+  const rows = [];
+  let total = 0;
+  for (const entry of workspace.querySelectorAll('.st-review .st-line')) {
+    const input = entry.querySelector('.st-step input');
+    const count = Number(input?.value);
+    if (!/^\d+$/.test(input?.value) || input.getAttribute('aria-invalid') === 'true' ||
+        count < 1 || (total += count) > 500) throw Error('Kiểm tra số tem. Mỗi lần in từ 1 đến 500 tem.');
+    const title = entry.querySelector('.st-identity strong')?.textContent;
+    // In mixed batches the browser preview adds "QR · " or "EAN-13 · "
+    // inline. That prefix belongs to the UI, never to the barcode.
+    const field = entry.querySelector('.st-identity small');
+    const kind = field?.querySelector('.st-kind');
+    const code = kind ? field.textContent.slice(kind.textContent.length).replace(/^ · /, '') : field?.textContent;
+    if (!code || !title) throw Error('Không đọc được tên hoặc mã sản phẩm.');
+    const value = prices.get(JSON.stringify([title, code]));
+    if (price && !value)
+      throw Error('Không đọc được giá của ' + title + '. Hãy xóa từ khóa tìm kiếm hoặc bỏ chọn Giá bán.');
+    rows.push({title: name ? title : '', code, price: price ? value : '', count, digits});
+  }
+  if (!rows.length) throw Error('Hãy chọn sản phẩm cần in.');
+  return rows;
+}
+
+function readSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && Object.keys(defaults).every(k => typeof saved[k] === 'string')) return saved;
+  } catch {}
+  return defaults;
+}
+
+function calibration(form) {
+  const settings = {};
+  for (const [key, max] of Object.entries({offset: 25.4, x: .5, y: 1.5})) {
+    const input = form.elements[key];
+    const raw = input.value.trim().replace(',', '.');
+    const value = Number(raw);
+    if (!/^-?\d+(?:\.\d)?$/.test(raw) || value < (key === 'offset' ? 0 : -max) || value > max)
+      throw Error(`Kiểm tra ${key.toUpperCase()} theo khoảng ghi bên dưới, tối đa 1 chữ số thập phân.`);
+    settings[key] = String(value);
+  }
+  const dots = v => Math.sign(v) * Math.round(Math.abs(v) * 8);
+  return {settings, offset: Math.round(Number(settings.offset) * 10),
+          x: dots(settings.x), y: dots(settings.y)};
+}
+
+async function request(path, body) {
+  const headers = {'X-Sao-Giay': 'mj809-v1'};
+  if (body) headers['Content-Type'] = 'application/json';
+  let response, data;
+  try {
+    response = await fetch(API + path, {
+      method: body ? 'POST' : 'GET', headers,
+      body: body ? JSON.stringify(body) : undefined,
+      mode: 'cors', cache: 'no-store', credentials: 'omit', redirect: 'error',
+      signal: AbortSignal.timeout(body ? 25000 : 6000)
+    });
+    data = await response.json();
+  } catch {
+    throw Error(body ? 'Chưa rõ máy đã nhận lệnh chưa. Kiểm tra hàng đợi trước khi in lại.'
+      : 'Chưa kết nối. Mở tiện ích Sao Giấy MJ809 trên Windows và cho phép Chrome kết nối cục bộ.');
+  }
+  if (!response.ok) throw Error(data.error || 'Tiện ích từ chối yêu cầu.');
+  if (body ? !Number.isInteger(data.job) : data.version !== 1 || !/^USB\d+$/.test(data.port))
+    throw Error('Phản hồi không hợp lệ. Kiểm tra tiện ích và hàng đợi MJ809.');
+  return data;
+}
+
+function openUSB(workspace) {
+  if (busy || document.getElementById('mj-usb')) return;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'mj-usb';
+  dialog.setAttribute('aria-labelledby', 'mj-title');
+  dialog.innerHTML = `
+    <form autocomplete="off">
+      <header><div><h2 id="mj-title">In USB MJ809</h2>
+        <span>Code 128 · 74 × 50 mm · Continuous</span></div>
+        <button type="button" data-close aria-label="Đóng cửa sổ in USB">×</button></header>
+      <div class="mj-content">
+        <div class="mj-proof">
+          <canvas width="592" height="400" aria-label="Trang in gồm hai cột và hai hàng"></canvas>
+          <div class="mj-pages"><button type="button" data-prev aria-label="Trang trước">‹</button>
+            <strong data-count></strong><button type="button" data-next aria-label="Trang sau">›</button></div>
+        </div>
+        <div class="mj-controls">
+          <label>Ô đầu<select name="first"><option value="0">Ô 1</option><option value="1">Ô 2</option>
+            <option value="2">Ô 3</option><option value="3">Ô 4</option></select></label>
+          <label>OFFSET (mm)<input name="offset" inputmode="decimal" maxlength="5"></label>
+          <label>Dịch X (mm)<input name="x" inputmode="decimal" maxlength="5"></label>
+          <label>Dịch Y (mm)<input name="y" inputmode="decimal" maxlength="5"></label>
+        </div>
+        <p>OFFSET từ 0 đến 25,4 mm điều chỉnh điểm dừng giấy. X ±0,5 mm, Y ±1,5 mm dịch nội dung trên tem. Số dương dịch sang phải hoặc xuống dưới.</p>
+        <p data-tip></p>
+        <button type="button" data-check>Kiểm tra kết nối USB</button>
+        <details><summary>Kết nối lần đầu trên Windows</summary>
+          <p>Mở tiện ích Sao Giấy MJ809 trên máy cắm USB. Nếu Chrome hỏi, cho phép truy cập mạng cục bộ. Giữ cửa sổ tiện ích chạy khi in. Cần driver TSC TTP-245.</p>
+          <a href="https://github.com/CV-CODE-PROJECT/saogiay-shop/blob/main/tools/MJ809.md" target="_blank" rel="noopener noreferrer">Hướng dẫn mở tiện ích</a>
+        </details>
+        <p role="status" aria-live="polite" data-message></p>
+      </div>
+      <footer><button type="button" class="button secondary" data-save>Lưu cấu hình</button>
+        <button type="button" class="button primary" data-send disabled>In qua USB</button></footer>
+    </form>`;
+  document.body.append(dialog);
+  const find = sel => dialog.querySelector(sel);
+  const form = find('form'), send = find('[data-send]'), message = find('[data-message]');
+  const paper = find('canvas'), g = paper.getContext('2d');
+  const previous = find('[data-prev]'), next = find('[data-next]');
+  const saved = readSettings();
+  for (const k of Object.keys(defaults)) form.elements[k].value = saved[k];
+  const initial = workspace.querySelector('#st-start')?.value;
+  form.elements.first.value = ['0','1','2','3'].includes(initial) ? initial : '0';
+  let snapshot, tiles = [], slots = [], page = 0, ready = false, sent = false;
+  const say = (text, error = false) => {
+    message.textContent = text;
+    message.classList.toggle('mj-error', error);
+    if (text) message.scrollIntoView({block:'nearest'});
+  };
+  function draw() {
+    send.disabled = true;
+    g.fillStyle = '#e3ebf8';
+    g.fillRect(0, 0, paper.width, paper.height);
+    const start = Number(form.elements.first.value);
+    const pages = Math.ceil((slots.length + start) / 4);
+    page = Math.max(0, Math.min(page, pages - 1));
+    previous.disabled = !page;
+    next.disabled = page + 1 >= pages;
+    find('[data-count]').textContent = ready ? `${slots.length} tem · Trang ${page + 1}/${pages}` : 'Xem trước';
+    if (!ready) return;
+    try {
+      const {x,y} = calibration(form);
+      for (let i = 0; i < 4; i++) {
+        const tile = slots[page * 4 + i - start];
+        const x0 = 4 + (i % 2) * 296, y0 = 12 + (i >> 1) * 200;
+        g.fillStyle = 'white';
+        g.fillRect(x0, y0, W, H);
+        if (tile) {
+          g.save();
+          g.beginPath();
+          g.rect(x0, y0, W, H);
+          g.clip();
+          g.drawImage(tile.label, x0 + x, y0 + y);
+          g.restore();
+        }
+      }
+      send.disabled = busy || sent || find('[data-check]').disabled;
+      if (!busy && !sent) send.textContent = `In ${slots.length} tem USB`;
+    } catch (error) { say(error.message, true); }
+  }
+  function save() {
+    const {settings} = calibration(form);
+    try { localStorage.setItem(KEY, JSON.stringify(settings)); }
+    catch { throw Error('Chrome không cho lưu cấu hình. Hãy kiểm tra dung lượng lưu trữ trên máy.'); }
+  }
+  find('[data-close]').onclick = () => { if (!busy) dialog.close(); };
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  form.onsubmit = e => e.preventDefault();
+  previous.onclick = () => { page--; draw(); };
+  next.onclick = () => { page++; draw(); };
+  form.oninput = () => { if (ready && !sent) say(''); draw(); };
+  find('[data-check]').onclick = async event => {
+    if (!ready || sent || busy) return;
+    const button = event.currentTarget;
+    button.disabled = true;
+    send.disabled = true;
+    say('Đang kiểm tra MJ809…');
+    try {
+      const {port} = await request('status');
+      say(`Đã kết nối MJ809 · ${port}. Chưa gửi lệnh in.`);
+    } catch (error) { say(error.message, true); }
+    finally {
+      button.disabled = false;
+      draw();
+    }
+  };
+  find('[data-save]').onclick = () => {
+    try {
+      save();
+      if (ready && !sent) say('Đã lưu OFFSET, X và Y trên máy này.');
+    } catch (error) { say(error.message, true); }
+  };
+  send.onclick = async () => {
+    if (busy || sent || !ready || send.disabled) return;
+    busy = true;
+    let posted = false;
+    const controls = [...form.querySelectorAll('button, input, select')];
+    try {
+      const {offset,x,y} = calibration(form);
+      const start = Number(form.elements.first.value);
+      const job = {offset,x,y,start,labels: tiles.map(({bits,count}) => ({bits,count}))};
+      const id = crypto.randomUUID();
+      save();
+      for (const ctl of controls) ctl.disabled = true;
+      say('Đang kiểm tra kết nối USB…');
+      const {port} = await request('status');
+      if (!dialog.isConnected || !workspace.isConnected || JSON.stringify(selection(workspace)) !== snapshot)
+        throw Error('Danh sách đã thay đổi. Đóng và mở lại bản xem trước.');
+      say('Đang gửi đến MJ809…');
+      posted = true;
+      const result = await request('labels', {id, job});
+      say(`Đã gửi ${result.labels} tem · ${result.pages} trang đến ${port}. Lệnh #${result.job}.`);
+    } catch (error) {
+      say(error.message, true);
+    } finally {
+      busy = false;
+      // After POST the outcome may be ambiguous. Never automatically repeat it.
+      sent = posted;
+      for (const ctl of controls) ctl.disabled = false;
+      if (posted) {
+        send.textContent = 'Đã gửi yêu cầu';
+        for (const ctl of form.querySelectorAll('input,select,[data-save],[data-check]')) ctl.disabled = true;
+      }
+      draw();
+    }
+  };
+  dialog.showModal();
+  draw();
+  try {
+    const rows = selection(workspace);
+    snapshot = JSON.stringify(rows);
+    tiles = rows.map(makeTile);
+    slots = tiles.flatMap(t => Array(t.count).fill(t));
+    if (tiles.some(t => t.unit === 1))
+      find('[data-tip]').textContent = 'Mã dài dùng vạch rộng tối thiểu 1 chấm. Hãy quét thử trước khi in nhiều.';
+    ready = true;
+    draw();
+  } catch (error) {
+    find('[data-check]').hidden = true;
+    say(error.message, true);
+  }
+}
+
+function attach() {
+  const workspace = document.querySelector('.st-workspace');
+  const actions = workspace?.querySelector('.st-review .st-actions');
+  if (!actions || actions.querySelector('.mj-open')) return;
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'button mj-open';
+  open.textContent = 'In USB MJ809 · Code 128 · 74 × 50';
+  open.setAttribute('aria-haspopup', 'dialog');
+  open.onclick = () => openUSB(workspace);
+  actions.append(open);
+}
+
+const root = document.getElementById('root');
+if (root) {
+  new MutationObserver(attach).observe(root, {childList: true, subtree: true});
+  attach();
+}
