@@ -19,8 +19,10 @@ NAME = "Sản phẩm mẫu có dấu"
 KEY = 'saogiay.mj809.usb.v1'
 
 
-def inspect(data, expected, offset="0", start=0, dx=0, dy=0):
+def inspect(data, expected, offset="0", start=0, dx=0, dy=0, advance=0):
     header = f"SIZE 74 mm,50 mm\r\nGAP 0,0\r\nOFFSET {offset} mm\r\n".encode()
+    if advance:
+        header += f"FEED {advance}\r\n".encode()
     assert data.startswith(header)
     data = data[len(header):]
     slots = [None] * start + expected
@@ -43,7 +45,7 @@ def inspect(data, expected, offset="0", start=0, dx=0, dy=0):
         assert data.startswith(b"PRINT 1,1\r\n")
         data = data[len(b"PRINT 1,1\r\n"):]
     assert data == b""
-    print(len(expected), "labels,", pages, "pages, decoded all 203 dpi, OFFSET", offset, flush=True)
+    print(len(expected), "labels,", pages, "pages, decoded all 203 dpi, OFFSET", offset, "advance", advance, flush=True)
 
 
 def restricted(server, origin):
@@ -64,6 +66,7 @@ def restricted(server, origin):
     assert post(job, Origin="https://saogiay-shop.vercel.app.invalid") == 403
     assert post(job, **{"X-Sao-Giay": ""}) == 403
     for bad in ({"raw": "FEED 100"}, {"offset": "12\r\nPRINT 1,1"}, {"offset": -1},
+                {"advance": True}, {"advance": -1}, {"advance": 200}, {"advance": "100\r\nPRINT 1,1"},
                 {"x": 5}, {"y": 13}, {"start": 4}, {"labels": []},
                 {"labels": [{"bits": "raw", "count": 4}]},
                 {"labels": [dict(job["labels"][0], count=501)]}):
@@ -71,8 +74,17 @@ def restricted(server, origin):
     print("Origin, host, protocol, command injection, bounds OK")
 
 
-def test_page(p, url, jobs, site):
+def test_page(p, url, jobs, site, test_port):
     p.set_default_timeout(6000)
+    # Never bind the real bridge port or contact a running print service.
+    p.add_init_script("""
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = (url, options) => {
+          if (typeof url === 'string' && url.startsWith('http://127.0.0.1:17809/'))
+            url = url.replace(':17809/', ':%d/');
+          return originalFetch(url, options);
+        };
+    """ % test_port)
     p.add_init_script("window.printCount=0;window.print=()=>{window.printCount++}")
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
@@ -122,8 +134,24 @@ def test_page(p, url, jobs, site):
     assert not jobs
     inspect(send(), [SKU] * 4)
     click("Tự động")
-    open_preview(5)
     field = lambda key: p.locator(f'#mj-usb [name="{key}"]')
+    open_preview(4)
+    field("misalignment").select_option("down")
+    for invalid in ("0", "25", "-1", "1.25"):
+        field("distance").fill(invalid)
+        assert p.locator("#mj-usb [data-send]").is_disabled()
+    field("distance").fill("10,5")
+    assert "14,5 mm" in p.locator("#mj-usb [data-advance]").inner_text()
+    p.locator('#mj-usb [data-save]').click()
+    assert len(jobs) == 1
+    inspect(send(), [SKU]*4, advance=116)
+    open_preview(9)
+    assert field("misalignment").input_value() == "off" and field("distance").input_value() == ""
+    field("misalignment").select_option("up")
+    field("distance").fill("2.5")
+    inspect(send(), [SKU]*9, advance=20)
+    open_preview(5)
+    assert field("misalignment").input_value() == "off"
     field("offset").fill("25.5")
     assert p.locator('#mj-usb [data-send]').is_disabled()
     field("offset").fill("12,5")
@@ -166,7 +194,11 @@ def test_page(p, url, jobs, site):
     p.locator('#mj-usb [data-save]').click()
     close()
     # Once installed, remove the web origin. Leave only the local test spooler up.
-    p.wait_for_function("!!navigator.serviceWorker.controller")
+    for _ in range(100):
+        if p.evaluate("!!navigator.serviceWorker.controller"):
+            break
+        p.wait_for_timeout(100)
+    assert p.evaluate("!!navigator.serviceWorker.controller")
     site.shutdown()
     site.server_close()
     response = p.reload()
@@ -197,14 +229,16 @@ def main():
 
     with qa.http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as site:
         origin = f"http://127.0.0.1:{site.server_port}"
-        with mj809.LocalServer(fake_spool, origin) as usb, qa.sync_playwright() as pw:
+        with mj809.LocalServer(fake_spool, origin, port=0) as usb, qa.sync_playwright() as pw:
+            qa.HEADERS = [dict(h, value=h["value"].replace(":17809", f":{usb.server_port}"))
+                          for h in qa.HEADERS]
             for server in (site, usb):
                 threading.Thread(target=server.serve_forever, daemon=True).start()
             restricted(usb, origin)
             assert not jobs
             browser = pw.chromium.launch(channel="chrome")
             try:
-                test_page(browser.new_page(), origin + "/", jobs, site)
+                test_page(browser.new_page(), origin + "/", jobs, site, usb.server_port)
             finally:
                 browser.close()
                 usb.shutdown()

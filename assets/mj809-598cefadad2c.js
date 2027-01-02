@@ -2,6 +2,7 @@
 const API = 'http://127.0.0.1:17809/v1/';
 const KEY = 'saogiay.mj809.usb.v1';
 const W = 288, H = 176; // 36 × 22 mm at 8 dots/mm
+const ROW = 200; // 25 mm pitch
 const defaults = {offset: '0', x: '0', y: '0'};
 let busy = false;
 
@@ -143,6 +144,20 @@ function calibration(form) {
           x: dots(settings.x), y: dots(settings.y)};
 }
 
+// Only compensate a measured phase error once. On a continuous roll, a
+// forward movement of one pitch minus d is equivalent to going back d.
+function registration(form) {
+  const direction = form.elements.misalignment.value;
+  if (direction === 'off') return 0;
+  const raw = form.elements.distance.value.trim().replace(',', '.');
+  const d = Math.round(Number(raw) * 8);
+  if (!/^\d+(?:\.\d)?$/.test(raw) || d <= 0 || d >= ROW)
+    throw Error('Nhập độ lệch lớn hơn 0 và nhỏ hơn 25 mm, tối đa 1 chữ số thập phân.');
+  return direction === 'down' ? ROW - d : d;
+}
+
+const describeAdvance = dots => (dots / 8).toLocaleString('vi-VN') + ' mm';
+
 async function request(path, body) {
   const headers = {'X-Sao-Giay': 'mj809-v1'};
   if (body) headers['Content-Type'] = 'application/json';
@@ -189,6 +204,19 @@ function openUSB(workspace) {
           <label>Dịch Y (mm)<input name="y" inputmode="decimal" maxlength="5"></label>
         </div>
         <p>OFFSET từ 0 đến 25,4 mm điều chỉnh điểm dừng giấy. X ±0,5 mm, Y ±1,5 mm dịch nội dung trên tem. Số dương dịch sang phải hoặc xuống dưới.</p>
+        <div class="mj-register">
+          <label>Căn đầu giấy một lần
+            <select name="misalignment">
+              <option value="off">Không đẩy bù</option>
+              <option value="down">In lệch xuống</option>
+              <option value="up">In lệch lên</option>
+            </select>
+          </label>
+          <label data-distance hidden>Độ lệch (mm)
+            <input name="distance" inputmode="decimal" maxlength="4" placeholder="0" autocomplete="off">
+          </label>
+          <p data-advance aria-live="polite"></p>
+        </div>
         <p data-tip></p>
         <button type="button" data-check>Kiểm tra kết nối USB</button>
         <details><summary>Kết nối lần đầu trên Windows</summary>
@@ -217,6 +245,10 @@ function openUSB(workspace) {
   };
   function draw() {
     send.disabled = true;
+    const correcting = form.elements.misalignment.value !== 'off';
+    find('[data-distance]').hidden = !correcting;
+    const note = find('[data-advance]');
+    note.textContent = '';
     g.fillStyle = '#e3ebf8';
     g.fillRect(0, 0, paper.width, paper.height);
     const start = Number(form.elements.first.value);
@@ -230,7 +262,7 @@ function openUSB(workspace) {
       const {x,y} = calibration(form);
       for (let i = 0; i < 4; i++) {
         const tile = slots[page * 4 + i - start];
-        const x0 = 4 + (i % 2) * 296, y0 = 12 + (i >> 1) * 200;
+        const x0 = 4 + (i % 2) * 296, y0 = (ROW - H) / 2 + (i >> 1) * ROW;
         g.fillStyle = 'white';
         g.fillRect(x0, y0, W, H);
         if (tile) {
@@ -242,8 +274,18 @@ function openUSB(workspace) {
           g.restore();
         }
       }
+      if (!busy && !sent)
+        send.textContent = correcting ? `Căn & in ${slots.length} tem` : `In ${slots.length} tem USB`;
+      if (correcting && !sent) {
+        try {
+          const length = describeAdvance(registration(form));
+          note.textContent = `Đẩy trước ${length} một lần khi in. Có thể bỏ qua một hàng. Không lưu mức bù này.`;
+        } catch (error) {
+          note.textContent = error.message;
+          return;
+        }
+      }
       send.disabled = busy || sent || find('[data-check]').disabled;
-      if (!busy && !sent) send.textContent = `In ${slots.length} tem USB`;
     } catch (error) { say(error.message, true); }
   }
   function save() {
@@ -276,7 +318,7 @@ function openUSB(workspace) {
   find('[data-save]').onclick = () => {
     try {
       save();
-      if (ready && !sent) say('Đã lưu OFFSET, X và Y trên máy này.');
+      if (ready && !sent) say('Đã lưu OFFSET, X và Y. Căn đầu giấy chỉ áp dụng cho lần in này.');
     } catch (error) { say(error.message, true); }
   };
   send.onclick = async () => {
@@ -288,17 +330,22 @@ function openUSB(workspace) {
       const {offset,x,y} = calibration(form);
       const start = Number(form.elements.first.value);
       const job = {offset,x,y,start,labels: tiles.map(({bits,count}) => ({bits,count}))};
+      const advance = registration(form);
+      if (advance) job.advance = advance;
       const id = crypto.randomUUID();
       save();
       for (const ctl of controls) ctl.disabled = true;
       say('Đang kiểm tra kết nối USB…');
-      const {port} = await request('status');
+      const {port,features} = await request('status');
+      if (advance && !features?.includes('advance-once'))
+        throw Error('Hãy mở lại tiện ích MJ809 đã cập nhật trước khi căn giấy. Chưa gửi lệnh in.');
       if (!dialog.isConnected || !workspace.isConnected || JSON.stringify(selection(workspace)) !== snapshot)
         throw Error('Danh sách đã thay đổi. Đóng và mở lại bản xem trước.');
       say('Đang gửi đến MJ809…');
       posted = true;
       const result = await request('labels', {id, job});
-      say(`Đã gửi ${result.labels} tem · ${result.pages} trang đến ${port}. Lệnh #${result.job}.`);
+      const extra = advance ? ` Đã yêu cầu đẩy trước ${describeAdvance(advance)} một lần.` : '';
+      say(`Đã gửi ${result.labels} tem · ${result.pages} trang đến ${port}. Lệnh #${result.job}.` + extra);
     } catch (error) {
       say(error.message, true);
     } finally {
@@ -307,6 +354,8 @@ function openUSB(workspace) {
       sent = posted;
       for (const ctl of controls) ctl.disabled = false;
       if (posted) {
+        form.elements.misalignment.value = 'off';
+        form.elements.distance.value = '';
         send.textContent = 'Đã gửi yêu cầu';
         for (const ctl of form.querySelectorAll('input,select,[data-save],[data-check]')) ctl.disabled = true;
       }

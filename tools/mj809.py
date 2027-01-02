@@ -14,8 +14,10 @@ import time
 SITE = "https://saogiay-shop.vercel.app"
 PORT = 17809
 PRINTER = "MJ809 Series Label Printer"
+TITLE = "Sao Giấy · MJ809 USB"
 MAX_BYTES = 4_400_000
 TILE = 36 * 176  # bitmap width in bytes, height in dots
+ROW_DOTS = 200   # 25 mm centre to centre on the 74 × 50 mm roll
 
 
 class PrintError(Exception):
@@ -30,8 +32,11 @@ def integer(value, lo, hi):
 
 def tspl(job):
     """Accept only fixed-size monochrome tiles, never a caller-supplied command."""
-    if not isinstance(job, dict) or set(job) != {"start", "offset", "x", "y", "labels"}:
+    required = {"start", "offset", "x", "y", "labels"}
+    if not isinstance(job, dict) or set(job) not in (required, required | {"advance"}):
         raise ValueError("schema")
+    # Optional one-time registration, in dots. Never reuse it on another page.
+    advance = integer(job.get("advance", 0), 0, ROW_DOTS - 1)
     start = integer(job["start"], 0, 3)
     offset = integer(job["offset"], 0, 254)  # tenths of a mm
     x = integer(job["x"], -4, 4)
@@ -52,16 +57,17 @@ def tspl(job):
         if len(tile) != TILE or min(tile) == max(tile):
             raise ValueError("empty")
         slots.extend([tile] * count)
-    # Same Continuous stock as the tested printer. No calibration, motor,
-    # cutter, tear, sensor-distance or persistent SET commands.
+    # Continuous. No calibration, cutter, tear, sensor-distance or SET commands.
     mm = str(offset // 10) + (f".{offset % 10}" if offset % 10 else "")
     out = bytearray(f"SIZE 74 mm,50 mm\r\nGAP 0,0\r\nOFFSET {mm} mm\r\n", "ascii")
+    if advance:
+        out.extend(f"FEED {advance}\r\n".encode("ascii"))
     for page in range(0, len(slots), 4):
         out.extend(b"CLS\r\n")
         for i, tile in enumerate(slots[page:page + 4]):
             if tile is not None:
                 left = 4 + x + (i % 2) * 296
-                top = 12 + y + (i // 2) * 200
+                top = (ROW_DOTS - 176) // 2 + y + (i // 2) * ROW_DOTS
                 out.extend(f"BITMAP {left},{top},36,176,0,".encode("ascii"))
                 out.extend(tile)
                 out.extend(b"\r\n")
@@ -225,7 +231,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403)
         try:
             if self.command == "GET" and self.path == "/v1/status":
-                return self.reply(200, dict(port=self.server.backend(None), version=1))
+                return self.reply(200, dict(port=self.server.backend(None), version=1,
+                                            features=["advance-once"]))
             if (self.command != "POST" or self.path != "/v1/labels"
                     or self.headers.get_all("Content-Type") != ["application/json"]
                     or self.headers.get("Transfer-Encoding") is not None
@@ -252,13 +259,32 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_OPTIONS = dispatch
 
 
+def existing_window(minimized):
+    """A manual launch restores our Tk window, a login launch leaves it alone."""
+    user = C.WinDLL("user32", use_last_error=True)
+    user.FindWindowW.argtypes = [W.LPCWSTR, W.LPCWSTR]
+    user.FindWindowW.restype = W.HWND
+    window = user.FindWindowW("TkTopLevel", TITLE)
+    if not window:
+        return False
+    if not minimized:
+        user.ShowWindowAsync.argtypes = [W.HWND, C.c_int]
+        user.SetForegroundWindow.argtypes = [W.HWND]
+        user.ShowWindowAsync(window, 9)  # SW_RESTORE
+        user.SetForegroundWindow(window)
+    return True
+
+
 def main():
     if sys.platform != "win32":
         raise SystemExit("MJ809 cần Windows.")
+    minimized = "--minimized" in sys.argv[1:]
+    if existing_window(minimized):
+        return
     import tkinter as tk
     from tkinter import messagebox, ttk
     root = tk.Tk()
-    root.title("Sao Giấy · MJ809 USB")
+    root.title(TITLE)
     root.resizable(False, False)
     root.withdraw()
     try:
@@ -291,7 +317,10 @@ def main():
     ttk.Button(controls, text="Dừng", command=stop).pack(side="right")
     Thread(target=server.serve_forever, daemon=True).start()
     update()
-    root.deiconify()
+    if minimized:
+        root.iconify()
+    else:
+        root.deiconify()
     root.mainloop()
     server.shutdown()
     server.server_close()

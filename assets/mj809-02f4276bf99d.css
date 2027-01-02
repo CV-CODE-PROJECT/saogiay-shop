@@ -20,6 +20,10 @@
 #mj-usb button:disabled {opacity:.48;cursor:default}
 #mj-usb .mj-controls {display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:8px;margin-top:14px}
 #mj-usb label {display:grid;gap:5px;min-width:0;color:#203457;font-size:12px;font-weight:600}
+#mj-usb .mj-register {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(95px,1fr);gap:4px 10px;background:#eef4ff;border-radius:12px;padding:10px 12px;margin:12px 0 6px}
+#mj-usb .mj-register [hidden] {display:none}
+#mj-usb .mj-register label:only-of-type,#mj-usb .mj-register:has([data-distance][hidden]) label:first-child {grid-column:1/-1}
+#mj-usb .mj-register p {grid-column:1/-1;color:#17428f;margin:2px 0 0}
 #mj-usb :is(select,input) {background:white;color:#17233d;min-width:0;width:100%;font-size:16px;padding:5px 8px;border:1px solid #bccbe2;border-radius:9px;height:39px;box-sizing:border-box}
 #mj-usb [data-message] {padding:9px;color:#14604a;background:#e6f6f1;border-radius:10px;font-weight:600}
 #mj-usb .mj-error {color:#a12036;background:#fff1f3;overflow-wrap:anywhere}
