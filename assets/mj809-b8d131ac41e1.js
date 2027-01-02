@@ -1,3 +1,9 @@
+import qrcode from './qrcode-v2.0.4.js';
+qrcode.stringToBytes = text => Array.from(new TextEncoder().encode(text));
+const compactKey = 'saogiay.mj809.compact4.v1';
+const compactDefaults = {offset:'2', x:'0', y:'0', format:'bar'};
+const compactMode = form => form.elements.layout.value === 'compact4';
+
 // Standalone adapter for the shipped WASM app. Never read or write the shop database.
 const API = 'http://127.0.0.1:17809/v1/';
 const KEY = 'saogiay.mj809.usb.v1';
@@ -42,7 +48,7 @@ function code128(code) {
   return {pattern, unit, start: Math.floor((W - unit * modules) / 2)};
 }
 
-function makeTile(row) {
+function makeTile(row, compact, qr) {
   const label = document.createElement('canvas');
   label.width = W;
   label.height = H;
@@ -52,26 +58,48 @@ function makeTile(row) {
   ctx.fillStyle = '#000';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  function line(text, y, size, weight, crop = false) {
+  function line(text, y, size, weight, crop = false, center = W/2, width = W-12) {
     ctx.font = `${weight} ${size}px "Inter Variable", Arial, sans-serif`;
-    if (crop && ctx.measureText(text).width > W - 12) {
+    if (crop && ctx.measureText(text).width > width) {
       const chars = Array.from(text);
-      while (chars.length && ctx.measureText(chars.join('') + '…').width > W - 12) chars.pop();
+      while (chars.length && ctx.measureText(chars.join('') + '…').width > width) chars.pop();
       text = chars.join('') + '…';
     }
-    ctx.fillText(text, W / 2, y, W - 12);
+    ctx.fillText(text, center, y, width);
   }
-  if (row.title) line(row.title, 21, 17, 700, true);
-  if (row.price) line(row.price, 151, 24, 700);
-  if (row.digits) line(row.code, row.price ? 123 : 151, 17, 500);
-  const top = row.title ? BAR_TOP : 12;
-  const bottom = row.digits ? (row.price ? 109 : 136) : (row.price ? 127 : 164);
-  const {pattern, unit, start} = code128(row.code);
-  let x = start;
-  for (let i = 0; i < pattern.length; i++) {
-    const w = Number(pattern[i]) * unit;
-    if (i % 2 === 0) ctx.fillRect(x, top, w, bottom - top);
-    x += w;
+  let unit;
+  if (qr) {
+    if (new TextEncoder().encode(row.code).length > 128) throw Error('Mã QR quá dài.');
+    const symbol = qrcode(0, 'M');
+    symbol.addData(row.code, 'Byte');
+    symbol.make();
+    const n = symbol.getModuleCount();
+    unit = Math.floor(92 / (n + 8));
+    if (unit < 2) throw Error('Mã quá dài cho QR thu gọn. Hãy dùng mã ngắn hơn.');
+    const y0 = Math.floor((92 - n * unit) / 2);
+    const x0 = row.title || row.price || row.digits ? y0 + 4 : Math.floor((W - n * unit) / 2);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+      if (symbol.isDark(y,x)) ctx.fillRect(x0+x*unit, y0+y*unit, unit, unit);
+    if (row.title) line(row.title, 17, 16, 700, true, 192, 178);
+    if (row.digits) line(row.code, 44, 16, 500, false, 192, 178);
+    if (row.price) line(row.price, 72, 22, 700, false, 192, 178);
+  } else {
+    if (row.title) line(row.title, compact ? 12 : 21, compact ? 15 : 17, 700, true);
+    if (row.price) line(row.price, compact ? 78 : 151, compact ? 18 : 24, 700,
+                        false, compact && row.digits ? 226 : 144, compact && row.digits ? 110 : 276);
+    if (row.digits) line(row.code, compact ? 78 : row.price ? 123 : 151, compact ? 15 : 17, 500,
+                         false, compact && row.price ? 87 : 144, compact && row.price ? 158 : 276);
+    const top = compact ? (row.title ? 25 : 3) : row.title ? BAR_TOP : 12;
+    const bottom = compact ? (row.price || row.digits ? 63 : 89) :
+      row.digits ? (row.price ? 109 : 136) : (row.price ? 127 : 164);
+    const bar = code128(row.code);
+    unit = bar.unit;
+    let x = bar.start;
+    for (let i = 0; i < bar.pattern.length; i++) {
+      const w = Number(bar.pattern[i]) * unit;
+      if (i % 2 === 0) ctx.fillRect(x, top, w, bottom - top);
+      x += w;
+    }
   }
   // Preview and job are produced from exactly the same one-bit pixels.
   const image = ctx.getImageData(0, 0, W, H);
@@ -96,7 +124,9 @@ function selection(workspace) {
       const split = text.lastIndexOf(' · ');
       if (split < 0) continue;
       const key = JSON.stringify([entry.querySelector('strong')?.textContent, text.slice(0, split)]);
-      prices.set(key, text.slice(split + 3));
+      const value = text.slice(split + 3);
+      if (prices.has(key) && prices.get(key) !== value) throw Error('Trùng tên và mã nhưng khác giá. Hãy kiểm tra lại.');
+      prices.set(key, value);
     }
   }
   const rows = [];
@@ -122,17 +152,18 @@ function selection(workspace) {
   return rows;
 }
 
-function readSettings() {
+function readSettings(compact) {
+  const fallback = compact ? compactDefaults : defaults;
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && Object.keys(defaults).every(k => typeof saved[k] === 'string')) return saved;
+    const saved = JSON.parse(localStorage.getItem(compact ? compactKey : KEY));
+    if (saved && Object.keys(fallback).every(k => typeof saved[k] === 'string')) return saved;
   } catch {}
-  return defaults;
+  return fallback;
 }
 
 function calibration(form) {
   const settings = {};
-  for (const [key, max] of Object.entries({offset: 25.4, x: .5, y: 1.5})) {
+  for (const [key, max] of Object.entries({offset: 25.4, x: .5, y: compactMode(form) ? .5 : 1.5})) {
     const input = form.elements[key];
     const raw = input.value.trim().replace(',', '.');
     const value = Number(raw);
@@ -167,6 +198,7 @@ const describeAdvance = dots => (dots / 8).toLocaleString('vi-VN') + ' mm';
 function printPlan(form, count, hasTitles) {
   const {offset, x, y} = calibration(form);
   const start = Number(form.elements.first.value);
+  if (compactMode(form)) return {offset,x,y,start,advance:0,trial:false};
   if (form.elements.misalignment.value !== 'cut')
     return {offset, x, y, start, advance: registration(form), trial: false};
   if (count !== 4 || start !== 0 || !hasTitles)
@@ -220,9 +252,13 @@ function openUSB(workspace) {
   dialog.innerHTML = `
     <form autocomplete="off">
       <header><div><h2 id="mj-title">In USB MJ809</h2>
-        <span>Code 128 · 74 × 50 mm · Continuous</span></div>
+        <span>4 tem · 74 × 50 mm · Continuous</span></div>
         <button type="button" data-close aria-label="Đóng cửa sổ in USB">×</button></header>
       <div class="mj-content">
+        <div class="mj-layout">
+          <label>Bố cục<select name="layout"><option value="compact4">Lần 4 · Thu gọn</option><option value="legacy">Cũ · Code 128</option></select></label>
+          <label>Loại mã<select name="format"><option value="bar">Code 128</option><option value="qr">QR</option></select></label>
+        </div>
         <div class="mj-proof">
           <canvas width="592" height="400" aria-label="Trang in gồm hai cột và hai hàng"></canvas>
           <div class="mj-pages"><button type="button" data-prev aria-label="Trang trước">‹</button>
@@ -233,9 +269,9 @@ function openUSB(workspace) {
             <option value="2">Ô 3</option><option value="3">Ô 4</option></select></label>
           <label><span data-offset-label>OFFSET (mm)</span><input name="offset" inputmode="decimal" maxlength="5"></label>
           <label>Dịch X (mm)<input name="x" inputmode="decimal" maxlength="5"></label>
-          <label>Dịch Y (mm)<input name="y" inputmode="decimal" maxlength="5"></label>
+          <label>Bù Y (mm)<input name="y" inputmode="decimal" maxlength="5"></label>
         </div>
-        <p>OFFSET từ 0 đến 25,4 mm điều chỉnh điểm dừng giấy. X ±0,5 mm, Y ±1,5 mm dịch nội dung trên tem. Số dương dịch sang phải hoặc xuống dưới.</p>
+        <p>OFFSET từ 0 đến 25,4 mm điều chỉnh điểm dừng giấy. X ±0,5 mm. <span data-range></span> Số dương dịch sang phải hoặc xuống dưới.</p>
         <div class="mj-register">
           <label>Căn giấy một lần
             <select name="misalignment">
@@ -276,8 +312,13 @@ function openUSB(workspace) {
   const form = find('form'), send = find('[data-send]'), message = find('[data-message]');
   const paper = find('canvas'), g = paper.getContext('2d');
   const previous = find('[data-prev]'), next = find('[data-next]');
-  const saved = readSettings();
-  for (const k of Object.keys(defaults)) form.elements[k].value = saved[k];
+  function restore() {
+    const saved = readSettings(compactMode(form));
+    for (const k of Object.keys(defaults)) form.elements[k].value = saved[k];
+    form.elements.format.value = compactMode(form) && saved.format === 'qr' ? 'qr' : 'bar';
+    form.elements.misalignment.value = 'off';
+  }
+  restore();
   const initial = workspace.querySelector('#st-start')?.value;
   form.elements.first.value = ['0','1','2','3'].includes(initial) ? initial : '0';
   let snapshot, tiles = [], slots = [], page = 0, ready = false, sent = false, hasTitles = false;
@@ -289,6 +330,10 @@ function openUSB(workspace) {
   };
   function draw() {
     send.disabled = true;
+    const compact = compactMode(form);
+    form.elements.format.disabled = !compact || busy || sent;
+    find('.mj-register').hidden = compact;
+    find('[data-range]').textContent = compact ? 'Bù Y ±0,5 mm trên nền +11 mm. Không đẩy bù trước. Xem trước đã tính bù vị trí giấy.' : 'Y ±1,5 mm.';
     const correcting = form.elements.misalignment.value !== 'off';
     const trial = form.elements.misalignment.value === 'cut';
     find('[data-distance]').hidden = !correcting || trial;
@@ -318,7 +363,8 @@ function openUSB(workspace) {
           g.beginPath();
           g.rect(x0, y0, W, H);
           g.clip();
-          g.drawImage(tile.label, x0 + x, y0 + y);
+          if (compact) g.drawImage(tile.label, 0,0,W,92, x0+x, y0+4+y, W,92);
+          else g.drawImage(tile.label, x0 + x, y0 + y);
           g.restore();
         }
       }
@@ -340,7 +386,8 @@ function openUSB(workspace) {
   }
   function save() {
     const {settings} = calibration(form);
-    try { localStorage.setItem(KEY, JSON.stringify(settings)); }
+    if (compactMode(form)) settings.format = form.elements.format.value;
+    try { localStorage.setItem(compactMode(form) ? compactKey : KEY, JSON.stringify(settings)); }
     catch { throw Error('Chrome không cho lưu cấu hình. Hãy kiểm tra dung lượng lưu trữ trên máy.'); }
   }
   find('[data-close]').onclick = () => { if (!busy) dialog.close(); };
@@ -350,6 +397,11 @@ function openUSB(workspace) {
   previous.onclick = () => { page--; draw(); };
   next.onclick = () => { page++; draw(); };
   form.oninput = event => {
+    if (event.target === form.elements.layout) restore();
+    if (event.target === form.elements.layout || event.target === form.elements.format) {
+      refresh();
+      return;
+    }
     const changedMode = event.target === form.elements.misalignment;
     if (changedMode) form.elements.distance.value = '';
     if (ready && !sent) say('');
@@ -364,7 +416,9 @@ function openUSB(workspace) {
     send.disabled = true;
     say('Đang kiểm tra MJ809…');
     try {
-      const {port} = await request('status');
+      const {port,features} = await request('status');
+      if (compactMode(form) && !features?.includes('compact4'))
+        throw Error('Cần mở lại tiện ích MJ809 phiên bản mới. Chưa gửi lệnh in.');
       say(`Đã kết nối MJ809 · ${port}. Chưa gửi lệnh in.`);
     } catch (error) { say(error.message, true); }
     finally {
@@ -375,7 +429,7 @@ function openUSB(workspace) {
   find('[data-save]').onclick = () => {
     try {
       save();
-      if (ready && !sent) say('Đã lưu OFFSET, X và Y. Căn đầu giấy chỉ áp dụng cho lần in này.');
+      if (ready && !sent) say('Đã lưu cấu hình riêng cho bố cục này.');
     } catch (error) { say(error.message, true); }
   };
   send.onclick = async () => {
@@ -387,12 +441,15 @@ function openUSB(workspace) {
       const current = plan();
       const {offset,x,y,start,advance,trial} = current;
       const job = {offset,x,y,start,labels: tiles.map(({bits,count}) => ({bits,count}))};
+      if (compactMode(form)) job.profile = 'compact4';
       if (advance) job.advance = advance;
       const id = crypto.randomUUID();
       if (!trial) save();
       for (const ctl of controls) ctl.disabled = true;
       say('Đang kiểm tra kết nối USB…');
       const {port,features} = await request('status');
+      if (job.profile && !features?.includes(job.profile))
+        throw Error('Cần mở lại tiện ích MJ809 phiên bản mới. Chưa gửi lệnh in.');
       if (advance && !features?.includes('advance-once'))
         throw Error('Hãy mở lại tiện ích MJ809 đã cập nhật trước khi căn giấy. Chưa gửi lệnh in.');
       if (!dialog.isConnected || !workspace.isConnected || JSON.stringify(selection(workspace)) !== snapshot)
@@ -420,21 +477,24 @@ function openUSB(workspace) {
     }
   };
   dialog.showModal();
-  draw();
-  try {
-    const rows = selection(workspace);
-    snapshot = JSON.stringify(rows);
-    hasTitles = rows.every(row => !!row.title);
-    tiles = rows.map(makeTile);
-    slots = tiles.flatMap(t => Array(t.count).fill(t));
-    if (tiles.some(t => t.unit === 1))
-      find('[data-tip]').textContent = 'Mã dài dùng vạch rộng tối thiểu 1 chấm. Hãy quét thử trước khi in nhiều.';
-    ready = true;
+  function refresh() {
+    ready = false;
+    slots = [];
+    say('');
+    try {
+      const rows = selection(workspace);
+      snapshot = JSON.stringify(rows);
+      hasTitles = rows.every(row => !!row.title);
+      tiles = rows.map(row => makeTile(row, compactMode(form), form.elements.format.value === 'qr'));
+      slots = tiles.flatMap(t => Array(t.count).fill(t));
+      find('[data-tip]').textContent = tiles.some(t => t.unit === 1)
+        ? 'Mã dài dùng vạch rộng tối thiểu 1 chấm. Hãy quét thử trước khi in nhiều.' : '';
+      ready = true;
+    } catch (error) { say(error.message, true); }
+    find('[data-check]').hidden = !ready;
     draw();
-  } catch (error) {
-    find('[data-check]').hidden = true;
-    say(error.message, true);
   }
+  refresh();
 }
 
 function attach() {
@@ -444,7 +504,7 @@ function attach() {
   const open = document.createElement('button');
   open.type = 'button';
   open.className = 'button mj-open';
-  open.textContent = 'In USB MJ809 · Code 128 · 74 × 50';
+  open.textContent = 'In USB MJ809 · Code 128 / QR · 74 × 50';
   open.setAttribute('aria-haspopup', 'dialog');
   open.onclick = () => openUSB(workspace);
   actions.append(open);

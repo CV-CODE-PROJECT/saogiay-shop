@@ -33,7 +33,7 @@ def integer(value, lo, hi):
 def tspl(job):
     """Accept only fixed-size monochrome tiles, never a caller-supplied command."""
     required = {"start", "offset", "x", "y", "labels"}
-    if not isinstance(job, dict) or set(job) not in (required, required | {"advance"}):
+    if not isinstance(job, dict) or set(job) not in (required, required | {"advance"}, required | {"profile"}):
         raise ValueError("schema")
     # Optional one-time registration, in dots. Never reuse it on another page.
     advance = integer(job.get("advance", 0), 0, ROW_DOTS - 1)
@@ -41,6 +41,9 @@ def tspl(job):
     offset = integer(job["offset"], 0, 254)  # tenths of a mm
     x = integer(job["x"], -4, 4)
     y = integer(job["y"], -12, 12)
+    compact = "profile" in job
+    if compact and (job["profile"] != "compact4" or abs(y) > 4):
+        raise ValueError("profile")
     labels = job["labels"]
     if type(labels) is not list or not 1 <= len(labels) <= 500:
         raise ValueError("labels")
@@ -56,6 +59,10 @@ def tspl(job):
         tile = base64.b64decode(item["bits"], validate=True)
         if len(tile) != TILE or min(tile) == max(tile):
             raise ValueError("empty")
+        # Trial 4 adds 88 dots to the 12-dot margin. Only use the remaining
+        # half-row. Never rotate a price or code across a product boundary.
+        if compact and (tile[92*36:] != b"\xff" * (84*36) or min(tile) == 255):
+            raise ValueError("compact height")
         slots.extend([tile] * count)
     # Continuous. No calibration, cutter, tear, sensor-distance or SET commands.
     mm = str(offset // 10) + (f".{offset % 10}" if offset % 10 else "")
@@ -68,7 +75,12 @@ def tspl(job):
             if tile is not None:
                 left = 4 + x + (i % 2) * 296
                 top = (ROW_DOTS - 176) // 2 + y + (i // 2) * ROW_DOTS
-                out.extend(f"BITMAP {left},{top},36,176,0,".encode("ascii"))
+                height = 176
+                if compact:
+                    top += 88 + 4  # 4 dots of adjustment space on each side
+                    height = 92
+                    tile = tile[:36 * height]
+                out.extend(f"BITMAP {left},{top},36,{height},0,".encode("ascii"))
                 out.extend(tile)
                 out.extend(b"\r\n")
         out.extend(b"PRINT 1,1\r\n")
@@ -232,7 +244,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.command == "GET" and self.path == "/v1/status":
                 return self.reply(200, dict(port=self.server.backend(None), version=1,
-                                            features=["advance-once"]))
+                                            features=["advance-once", "compact4"]))
             if (self.command != "POST" or self.path != "/v1/labels"
                     or self.headers.get_all("Content-Type") != ["application/json"]
                     or self.headers.get("Transfer-Encoding") is not None

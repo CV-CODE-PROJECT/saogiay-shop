@@ -19,7 +19,7 @@ NAME = "Sản phẩm mẫu có dấu"
 KEY = 'saogiay.mj809.usb.v1'
 
 
-def inspect(data, expected, offset="0", start=0, dx=0, dy=0, advance=0):
+def inspect(data, expected, offset="0", start=0, dx=0, dy=0, advance=0, compact=None, references=None):
     header = f"SIZE 74 mm,50 mm\r\nGAP 0,0\r\nOFFSET {offset} mm\r\n".encode()
     if advance:
         header += f"FEED {advance}\r\n".encode()
@@ -34,14 +34,21 @@ def inspect(data, expected, offset="0", start=0, dx=0, dy=0, advance=0):
             if code is None:
                 continue
             x, y = 4 + (i % 2) * 296 + dx, 12 + (i // 2) * 200 + dy
-            prefix = f"BITMAP {x},{y},36,176,0,".encode()
+            height = 92 if compact else 176
+            if compact:
+                y += 92
+                assert 100 <= y % 200 <= 108
+            prefix = f"BITMAP {x},{y},36,{height},0,".encode()
             assert data.startswith(prefix), data[:30]
             data = data[len(prefix):]
-            image = Image.frombytes("1", (288, 176), data[:6336]).convert("L")
-            decoded = zx.read_barcodes(image, formats=zx.BarcodeFormat.Code128)
+            size = height * 36
+            if references is not None:
+                assert data[:size] == references[code], (page, i, code)
+            image = Image.frombytes("1", (288, height), data[:size]).convert("L")
+            decoded = zx.read_barcodes(image, formats=zx.BarcodeFormat.QRCode if compact == "qr" else zx.BarcodeFormat.Code128)
             assert [v.text for v in decoded if v.valid] == [code], (page, i, decoded)
-            assert data[6336:6338] == b"\r\n"
-            data = data[6338:]
+            assert data[size:size+2] == b"\r\n"
+            data = data[size+2:]
         assert data.startswith(b"PRINT 1,1\r\n")
         data = data[len(b"PRINT 1,1\r\n"):]
     assert data == b""
@@ -65,7 +72,8 @@ def restricted(server, origin):
     assert post(job, Host="example.org") == 403
     assert post(job, Origin="https://saogiay-shop.vercel.app.invalid") == 403
     assert post(job, **{"X-Sao-Giay": ""}) == 403
-    for bad in ({"raw": "FEED 100"}, {"offset": "12\r\nPRINT 1,1"}, {"offset": -1},
+    for bad in ({"profile": "compact4", "advance": 10}, {"profile": "compact4"}, {"profile": "unknown"},
+                {"raw": "FEED 100"}, {"offset": "12\r\nPRINT 1,1"}, {"offset": -1},
                 {"advance": True}, {"advance": -1}, {"advance": 200}, {"advance": "100\r\nPRINT 1,1"},
                 {"x": 5}, {"y": 13}, {"start": 4}, {"labels": []},
                 {"labels": [{"bits": "raw", "count": 4}]},
@@ -88,6 +96,24 @@ def test_page(p, url, jobs, site, test_port):
     p.add_init_script("window.printCount=0;window.print=()=>{window.printCount++}")
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
+    # Pair each rendered text string with the exact monochrome pixels sent to the spooler.
+    p.add_init_script("""{
+      const proto = CanvasRenderingContext2D.prototype;
+      const text = proto.fillText, put = proto.putImageData;
+      window.proofs = [];
+      proto.fillText = function(...a) {
+        (this.lines ||= []).push(a[0]);
+        return text.apply(this,a);
+      };
+      proto.putImageData = function(img,...args) {
+        if (this.lines && img.width === 288 && img.height === 176) {
+          const bytes = new Uint8Array(36*92);
+          for (let i=0;i<288*92;i++) if (img.data[i*4]) bytes[i>>3] |= 128>>(i%8);
+          proofs.push([this.lines,btoa(String.fromCharCode(...bytes))]);
+        }
+        return put.call(this,img,...args);
+      };
+    }""")
     p.goto(url)
     click = lambda t: p.get_by_text(t, exact=True).first.click()
     click("Kho trên máy")
@@ -95,7 +121,7 @@ def test_page(p, url, jobs, site, test_port):
     def add(sku, name):
         click("Thêm thủ công")
         inputs = p.locator("dialog[open] input")
-        for i, value in enumerate([sku, name, "20000", "20"]):
+        for i, value in enumerate([sku, name, "20000" if sku == SKU else "35000", "20"]):
             inputs.nth(i).fill(value)
         click("Thêm vào kho")
         p.locator("dialog[open]").wait_for(state="hidden")
@@ -103,10 +129,12 @@ def test_page(p, url, jobs, site, test_port):
     click("In tem")
     click("Chọn tất cả")
 
-    def open_preview(count):
+    def open_preview(count, compact=False):
         p.locator('.st-line input').first.fill(str(count))
         p.locator('.mj-open').click()
         p.locator('#mj-usb[open]').wait_for()
+        if not compact:
+            p.locator('#mj-usb [name=layout]').select_option('legacy')
         assert p.locator('#mj-usb [data-send]').is_enabled(), p.locator('#mj-usb').inner_text()
 
     def close():
@@ -240,6 +268,21 @@ def test_page(p, url, jobs, site, test_port):
     open_preview(1)
     field("offset").fill("0")
     inspect(send(), codes)
+    for fmt in ("bar", "qr"):
+        for count, start in [(2, 0), (3, 0), (6, 0), (10, 0), (3, 1), (3, 2), (3, 3)]:
+            p.locator('.st-line input').nth(1).fill("2")
+            open_preview(count, True)
+            assert field("offset").input_value() == "2"
+            field("format").select_option(fmt)
+            field("first").select_option(str(start))
+            refs = {}
+            for lines, bits in p.evaluate("proofs.slice(-2)"):
+                code = next(c for c in codes if c in lines)
+                assert (NAME if code == SKU else "Túi quà") in lines, lines
+                assert ("20.000" if code == SKU else "35.000") in " ".join(lines), lines
+                refs[code] = base64.b64decode(bits)
+            inspect(send(), [codes[0]]*count + [codes[1]]*2, "2", start=start,
+                    compact=fmt, references=refs)
     p.locator('.st-line', has_text="Túi quà").locator('.st-remove').click()
     open_preview(1)
     field("offset").fill("12.5")
@@ -272,6 +315,12 @@ def test_page(p, url, jobs, site, test_port):
     assert field("offset").input_value() == "12.5"
     assert field("misalignment").input_value() == "off"
     close()
+    open_preview(4, True)
+    assert field("format").input_value() == "qr"
+    inspect(send(), [SKU]*4, "2", compact="qr")
+    open_preview(4, True)
+    field("format").select_option("bar")
+    inspect(send(), [SKU]*4, "2", compact="bar")
     assert not errors, errors
     assert p.locator('.st-option', has_text=SKU).count() == 1
     assert p.locator('.st-option', has_text="4006381333931").count() == 1

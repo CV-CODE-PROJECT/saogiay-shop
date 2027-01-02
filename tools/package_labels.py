@@ -39,6 +39,7 @@ def main():
     _, manifest, body = sw.read_text(encoding="utf8").split("\n", 2)
     entries = json.loads(manifest.removeprefix("const FILES=").removesuffix(";"))
     paths = {p for p, _ in entries if not p.startswith(("/assets/labels-", "/assets/label-pdf-", "/assets/mj809-"))}
+    paths.add("/assets/qrcode-v2.0.4.js")
     # A Windows checkout made before .gitattributes may still have CRLF bytes.
     # Keep local HTTP and the LF blobs deployed by Git identical for SRI.
     files_to_check = [ROOT / (path[1:] or "index.html") for path in paths]

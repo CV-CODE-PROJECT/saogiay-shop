@@ -38,3 +38,6 @@
   #mj-usb footer button {padding-inline:8px}
 }
 @media print {#mj-usb,.mj-open {display:none!important}}
+
+#mj-usb .mj-register[hidden] {display:none}
+#mj-usb .mj-layout {display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin-bottom:10px}
