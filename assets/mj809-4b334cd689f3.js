@@ -3,6 +3,7 @@ const API = 'http://127.0.0.1:17809/v1/';
 const KEY = 'saogiay.mj809.usb.v1';
 const W = 288, H = 176; // 36 × 22 mm at 8 dots/mm
 const ROW = 200; // 25 mm pitch
+const BAR_TOP = 41; // first black bar on a 176-dot label with a title
 const defaults = {offset: '0', x: '0', y: '0'};
 let busy = false;
 
@@ -63,7 +64,7 @@ function makeTile(row) {
   if (row.title) line(row.title, 21, 17, 700, true);
   if (row.price) line(row.price, 151, 24, 700);
   if (row.digits) line(row.code, row.price ? 123 : 151, 17, 500);
-  const top = row.title ? 41 : 12;
+  const top = row.title ? BAR_TOP : 12;
   const bottom = row.digits ? (row.price ? 109 : 136) : (row.price ? 127 : 164);
   const {pattern, unit, start} = code128(row.code);
   let x = start;
@@ -149,6 +150,7 @@ function calibration(form) {
 function registration(form) {
   const direction = form.elements.misalignment.value;
   if (direction === 'off') return 0;
+  if (!['up', 'down'].includes(direction)) throw Error('Chọn hướng lệch trên tem.');
   const raw = form.elements.distance.value.trim().replace(',', '.');
   const d = Math.round(Number(raw) * 8);
   if (!/^\d+(?:\.\d)?$/.test(raw) || d <= 0 || d >= ROW)
@@ -157,6 +159,36 @@ function registration(form) {
 }
 
 const describeAdvance = dots => (dots / 8).toLocaleString('vi-VN') + ' mm';
+
+// The last strip starts at the previous cut. Measure towards the next gap.
+// Moving paper before printing shifts BOTH the artwork and the final cut.
+// Only the remaining distance belongs in OFFSET. This trial assumes a
+// stationary 25 mm pitch and an initial print with zero offsets.
+function printPlan(form, count, hasTitles) {
+  const {offset, x, y} = calibration(form);
+  const start = Number(form.elements.first.value);
+  if (form.elements.misalignment.value !== 'cut')
+    return {offset, x, y, start, advance: registration(form), trial: false};
+  if (count !== 4 || start !== 0 || !hasTitles)
+    throw Error('Để thử đường cắt, chọn đúng 4 tem, Ô 1 và bật Tên hàng.');
+  if (offset || x || y)
+    throw Error('Chỉ dùng khi bản lỗi đã in với OFFSET, X và Y đều bằng 0.');
+  function measurement(field) {
+    const raw = field.value.trim().replace(',', '.');
+    if (!/^\d+(?:\.\d)?$/.test(raw) || Number(raw) >= ROW / 8)
+      throw Error('Nhập số đo từ 0 đến dưới 25 mm, tối đa 1 chữ số thập phân.');
+    return Math.round(Number(raw) * 8);
+  }
+  const advance = BAR_TOP - measurement(form.elements.barInset);
+  const remaining = measurement(form.elements.toGap) - advance;
+  if (advance < 0 || remaining <= 0)
+    throw Error('Kiểm tra hai số đo. Chế độ này dùng khi mã vạch sát mép trên và dao cắt sớm.');
+  return {offset: Math.round(remaining * 10 / 8), x, y, start, advance, trial: true};
+}
+
+function describeTrial(plan) {
+  return `Đẩy trước ${describeAdvance(plan.advance)} một lần · OFFSET thử ${(plan.offset / 10).toLocaleString('vi-VN')} mm.`;
+}
 
 async function request(path, body) {
   const headers = {'X-Sao-Giay': 'mj809-v1'};
@@ -199,22 +231,33 @@ function openUSB(workspace) {
         <div class="mj-controls">
           <label>Ô đầu<select name="first"><option value="0">Ô 1</option><option value="1">Ô 2</option>
             <option value="2">Ô 3</option><option value="3">Ô 4</option></select></label>
-          <label>OFFSET (mm)<input name="offset" inputmode="decimal" maxlength="5"></label>
+          <label><span data-offset-label>OFFSET (mm)</span><input name="offset" inputmode="decimal" maxlength="5"></label>
           <label>Dịch X (mm)<input name="x" inputmode="decimal" maxlength="5"></label>
           <label>Dịch Y (mm)<input name="y" inputmode="decimal" maxlength="5"></label>
         </div>
         <p>OFFSET từ 0 đến 25,4 mm điều chỉnh điểm dừng giấy. X ±0,5 mm, Y ±1,5 mm dịch nội dung trên tem. Số dương dịch sang phải hoặc xuống dưới.</p>
         <div class="mj-register">
-          <label>Căn đầu giấy một lần
+          <label>Căn giấy một lần
             <select name="misalignment">
               <option value="off">Không đẩy bù</option>
-              <option value="down">In lệch xuống</option>
-              <option value="up">In lệch lên</option>
+              <option value="cut">Máy cắt ngang mã vạch</option>
+              <option value="down">Nội dung đang lệch xuống</option>
+              <option value="up">Nội dung đang lệch lên</option>
             </select>
           </label>
           <label data-distance hidden>Độ lệch (mm)
             <input name="distance" inputmode="decimal" maxlength="4" placeholder="0" autocomplete="off">
           </label>
+          <div data-cut hidden>
+            <p>Chỉ thử khi vạch sát mép trên, tên hàng bị mất và dao cắt xuyên qua mã. Giữ nguyên giấy sau bản lỗi. Không nhấn FEED.</p>
+            <label>Mép trên tem → đầu vạch (mm)
+              <input name="barInset" inputmode="decimal" maxlength="4" value="0,6">
+            </label>
+            <label>Mép cắt trên → giữa khe đầu tiên (mm)
+              <input name="toGap" inputmode="decimal" maxlength="4" value="17">
+            </label>
+            <p>Đo theo chiều đọc chữ. Dùng tem nguyên ở giữa cho số đo đầu. Hai số điền sẵn là ước lượng. Chỉ thử 1 trang, không lưu cấu hình.</p>
+          </div>
           <p data-advance aria-live="polite"></p>
         </div>
         <p data-tip></p>
@@ -237,7 +280,8 @@ function openUSB(workspace) {
   for (const k of Object.keys(defaults)) form.elements[k].value = saved[k];
   const initial = workspace.querySelector('#st-start')?.value;
   form.elements.first.value = ['0','1','2','3'].includes(initial) ? initial : '0';
-  let snapshot, tiles = [], slots = [], page = 0, ready = false, sent = false;
+  let snapshot, tiles = [], slots = [], page = 0, ready = false, sent = false, hasTitles = false;
+  const plan = () => printPlan(form, slots.length, hasTitles);
   const say = (text, error = false) => {
     message.textContent = text;
     message.classList.toggle('mj-error', error);
@@ -246,7 +290,11 @@ function openUSB(workspace) {
   function draw() {
     send.disabled = true;
     const correcting = form.elements.misalignment.value !== 'off';
-    find('[data-distance]').hidden = !correcting;
+    const trial = form.elements.misalignment.value === 'cut';
+    find('[data-distance]').hidden = !correcting || trial;
+    find('[data-cut]').hidden = !trial;
+    find('[data-save]').disabled = trial || busy || sent;
+    find('[data-offset-label]').textContent = trial ? 'OFFSET gốc' : 'OFFSET (mm)';
     const note = find('[data-advance]');
     note.textContent = '';
     g.fillStyle = '#e3ebf8';
@@ -275,11 +323,13 @@ function openUSB(workspace) {
         }
       }
       if (!busy && !sent)
-        send.textContent = correcting ? `Căn & in ${slots.length} tem` : `In ${slots.length} tem USB`;
+        send.textContent = trial ? 'Thử cắt · In 4 tem' :
+          correcting ? `Căn & in ${slots.length} tem` : `In ${slots.length} tem USB`;
       if (correcting && !sent) {
         try {
-          const length = describeAdvance(registration(form));
-          note.textContent = `Đẩy trước ${length} một lần khi in. Có thể bỏ qua một hàng. Không lưu mức bù này.`;
+          const job = plan();
+          note.textContent = trial ? describeTrial(job) :
+            `Đẩy trước ${describeAdvance(job.advance)} một lần khi in. Có thể bỏ qua một hàng. Không lưu mức bù này.`;
         } catch (error) {
           note.textContent = error.message;
           return;
@@ -299,7 +349,14 @@ function openUSB(workspace) {
   form.onsubmit = e => e.preventDefault();
   previous.onclick = () => { page--; draw(); };
   next.onclick = () => { page++; draw(); };
-  form.oninput = () => { if (ready && !sent) say(''); draw(); };
+  form.oninput = event => {
+    const changedMode = event.target === form.elements.misalignment;
+    if (changedMode) form.elements.distance.value = '';
+    if (ready && !sent) say('');
+    draw();
+    if (changedMode && form.elements.misalignment.value === 'cut')
+      find('.mj-register').scrollIntoView({block:'nearest'});
+  };
   find('[data-check]').onclick = async event => {
     if (!ready || sent || busy) return;
     const button = event.currentTarget;
@@ -327,13 +384,12 @@ function openUSB(workspace) {
     let posted = false;
     const controls = [...form.querySelectorAll('button, input, select')];
     try {
-      const {offset,x,y} = calibration(form);
-      const start = Number(form.elements.first.value);
+      const current = plan();
+      const {offset,x,y,start,advance,trial} = current;
       const job = {offset,x,y,start,labels: tiles.map(({bits,count}) => ({bits,count}))};
-      const advance = registration(form);
       if (advance) job.advance = advance;
       const id = crypto.randomUUID();
-      save();
+      if (!trial) save();
       for (const ctl of controls) ctl.disabled = true;
       say('Đang kiểm tra kết nối USB…');
       const {port,features} = await request('status');
@@ -344,7 +400,8 @@ function openUSB(workspace) {
       say('Đang gửi đến MJ809…');
       posted = true;
       const result = await request('labels', {id, job});
-      const extra = advance ? ` Đã yêu cầu đẩy trước ${describeAdvance(advance)} một lần.` : '';
+      const extra = trial ? ' ' + describeTrial(current) + ' Chưa lưu. Kiểm tra cả hai hàng và đường cắt trước khi in tiếp.' :
+        advance ? ` Đã yêu cầu đẩy trước ${describeAdvance(advance)} một lần.` : '';
       say(`Đã gửi ${result.labels} tem · ${result.pages} trang đến ${port}. Lệnh #${result.job}.` + extra);
     } catch (error) {
       say(error.message, true);
@@ -367,6 +424,7 @@ function openUSB(workspace) {
   try {
     const rows = selection(workspace);
     snapshot = JSON.stringify(rows);
+    hasTitles = rows.every(row => !!row.title);
     tiles = rows.map(makeTile);
     slots = tiles.flatMap(t => Array(t.count).fill(t));
     if (tiles.some(t => t.unit === 1))

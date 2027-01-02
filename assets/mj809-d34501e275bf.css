@@ -24,6 +24,9 @@
 #mj-usb .mj-register [hidden] {display:none}
 #mj-usb .mj-register label:only-of-type,#mj-usb .mj-register:has([data-distance][hidden]) label:first-child {grid-column:1/-1}
 #mj-usb .mj-register p {grid-column:1/-1;color:#17428f;margin:2px 0 0}
+#mj-usb [data-cut] {grid-column:1/-1;display:grid;gap:9px;padding:4px 0}
+#mj-usb [data-cut] label {grid-template-columns:1fr 84px;align-items:center;line-height:1.4}
+#mj-usb [data-cut]:not([hidden]) + [data-advance] {font-weight:700;background:white;border-radius:8px;padding:8px 10px}
 #mj-usb :is(select,input) {background:white;color:#17233d;min-width:0;width:100%;font-size:16px;padding:5px 8px;border:1px solid #bccbe2;border-radius:9px;height:39px;box-sizing:border-box}
 #mj-usb [data-message] {padding:9px;color:#14604a;background:#e6f6f1;border-radius:10px;font-weight:600}
 #mj-usb .mj-error {color:#a12036;background:#fff1f3;overflow-wrap:anywhere}

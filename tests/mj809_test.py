@@ -145,6 +145,58 @@ def test_page(p, url, jobs, site, test_port):
     p.locator('#mj-usb [data-save]').click()
     assert len(jobs) == 1
     inspect(send(), [SKU]*4, advance=116)
+    # A cut through a barcode needs both an artwork correction and a
+    # separate stop position. The pre-feed must not be counted twice.
+    def cut_trial():
+        field("misalignment").select_option("cut")
+        assert p.locator("#mj-usb [data-save]").is_disabled()
+        assert not field("distance").is_visible()
+    def check_trial():
+        note = p.locator("#mj-usb [data-advance]").inner_text()
+        assert "4,5 mm" in note and "OFFSET thử 12,5 mm" in note, note
+        assert p.locator("#mj-usb [data-send]").is_enabled()
+    disabled = lambda: p.locator("#mj-usb [data-send]").is_disabled()
+    saved = p.evaluate('k=>localStorage.getItem(k)', KEY)
+    open_preview(4)
+    field("misalignment").select_option("up")
+    field("distance").fill("10,5")
+    cut_trial()
+    assert field("distance").input_value() == ""
+    check_trial()
+    for key, invalid in (("toGap", ("", "25", "2.5", "4,5", "3.01", "-1")),
+                         ("barInset", ("", "6", "0.01", "-1")),
+                         ("offset", ("1",)), ("x", ("0.5",)), ("y", ("-1",))):
+        old = field(key).input_value()
+        for val in invalid:
+            field(key).fill(val)
+            assert disabled(), (key, val)
+        field(key).fill(old)
+        check_trial()
+    field("first").select_option("1")
+    assert disabled()
+    field("first").select_option("0")
+    check_trial()
+    assert len(jobs) == 2
+    inspect(send(), [SKU]*4, "12.5", advance=36)
+    assert p.evaluate('k=>localStorage.getItem(k)', KEY) == saved
+    open_preview(4)
+    assert field("misalignment").input_value() == "off"
+    assert field("offset").input_value() == "0"
+    cut_trial()
+    field("barInset").fill("1,1")
+    field("toGap").fill("16")
+    inspect(send(), [SKU]*4, "12", advance=32)
+    open_preview(5)
+    cut_trial()
+    assert disabled()
+    close()
+    p.locator('.st-flags input').first.uncheck()
+    open_preview(4)
+    cut_trial()
+    assert disabled()
+    close()
+    p.locator('.st-flags input').first.check()
+    print("One sheet only, cutter trial, rounding and original settings OK", flush=True)
     open_preview(9)
     assert field("misalignment").input_value() == "off" and field("distance").input_value() == ""
     field("misalignment").select_option("up")
@@ -211,6 +263,15 @@ def test_page(p, url, jobs, site, test_port):
     open_preview(2)
     assert field("offset").input_value() == "12.5"
     inspect(send(), [SKU] * 2, "12.5")
+    open_preview(4)
+    field("offset").fill("0")
+    cut_trial()
+    check_trial()
+    inspect(send(), [SKU]*4, "12.5", advance=36)
+    open_preview(4)
+    assert field("offset").input_value() == "12.5"
+    assert field("misalignment").input_value() == "off"
+    close()
     assert not errors, errors
     assert p.locator('.st-option', has_text=SKU).count() == 1
     assert p.locator('.st-option', has_text="4006381333931").count() == 1
